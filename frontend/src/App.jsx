@@ -186,16 +186,31 @@ const DAY_END = 20;    // 20:00
 const HOURS = DAY_END - DAY_START;
 
 function BookView({ desks, loading, onDone, setMessage }) {
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const today = new Date().toISOString().slice(0, 10);
+  const [date, setDate] = useState(today);
   const [rows, setRows] = useState([]);
   const [sel, setSel] = useState(null); // { deskId, deskName, startH }
   const [duration, setDuration] = useState(60);
   const [loadingAvail, setLoadingAvail] = useState(true);
 
-  async function load() {
+  // When today is selected, default selection slot = next 30-min boundary
+  function defaultStartH() {
+    const now = new Date();
+    const h = now.getHours() + now.getMinutes() / 60;
+    const snapped = Math.ceil(h * 2) / 2; // round up to nearest 0.5h
+    return Math.min(Math.max(snapped, DAY_START), DAY_END - 0.5);
+  }
+
+  async function load(autoSelect) {
     setLoadingAvail(true);
     try {
-      setRows(await api.availability(date));
+      const data = await api.availability(date);
+      setRows(data);
+      // Auto-select current time on today's view if first load
+      if (autoSelect && data.length > 0) {
+        const startH = defaultStartH();
+        setSel({ deskId: data[0].id, deskName: data[0].name, startH });
+      }
     } catch (e) {
       setMessage({ type: 'error', text: e.message });
     } finally {
@@ -203,7 +218,7 @@ function BookView({ desks, loading, onDone, setMessage }) {
     }
   }
 
-  useEffect(() => { load(); }, [date, desks]);
+  useEffect(() => { load(date === today); }, [date, desks]);
 
   function hhmm(h) {
     const hr = Math.floor(h);
@@ -217,7 +232,7 @@ function BookView({ desks, loading, onDone, setMessage }) {
     try {
       await api.cancelBooking(b.id);
       setMessage({ type: 'success', text: 'Booking cancelled.' });
-      await load();
+      await load(false);
       onDone();
     } catch (err) {
       setMessage({ type: 'error', text: err.message });
@@ -233,7 +248,7 @@ function BookView({ desks, loading, onDone, setMessage }) {
       await api.createBooking(sel.deskId, start, end);
       setMessage({ type: 'success', text: `Booked ${sel.deskName} · ${hhmm(sel.startH)}–${hhmm(sel.startH + duration / 60)}` });
       setSel(null);
-      await load();
+      await load(false);
       onDone();
     } catch (err) {
       setMessage({ type: 'error', text: err.message });
@@ -268,17 +283,17 @@ function BookView({ desks, loading, onDone, setMessage }) {
               <div className="tl-row" key={d.id}>
                 <div className="tl-label">{d.name}</div>
                 <div className="tl-track">
-                  {/* hour cells (click to select) */}
-                  {Array.from({ length: HOURS }, (_, i) => {
-                    const h = DAY_START + i;
-                    const selected = sel && sel.deskId === d.id && Math.floor(sel.startH) === h;
+                  {/* half-hour cells (click to select) */}
+                  {Array.from({ length: HOURS * 2 }, (_, i) => {
+                    const h = DAY_START + i * 0.5;
+                    const selected = sel && sel.deskId === d.id && sel.startH === h;
                     return (
                       <button
                         key={i}
                         className={`tl-cell ${selected ? 'sel' : ''}`}
-                        style={{ left: `${(i / HOURS) * 100}%`, width: `${(1 / HOURS) * 100}%` }}
+                        style={{ left: `${(i / (HOURS * 2)) * 100}%`, width: `${(1 / (HOURS * 2)) * 100}%` }}
                         onClick={() => setSel({ deskId: d.id, deskName: d.name, startH: h })}
-                        title={`${d.name} · ${String(h).padStart(2, '0')}:00`}
+                        title={`${d.name} · ${hhmm(h)}`}
                       />
                     );
                   })}
@@ -309,10 +324,10 @@ function BookView({ desks, loading, onDone, setMessage }) {
         <div className="card confirm-bar">
           <div>
             <span className="subtle">Selected</span>
-            <strong>{sel.deskName} · {String(Math.floor(sel.startH)).padStart(2, '0')}:00</strong>
+            <strong>{sel.deskName} · {hhmm(sel.startH)} → {hhmm(sel.startH + duration / 60)}</strong>
           </div>
           <div className="dur-group">
-            {[15, 30, 60, 120].map((m) => (
+            {[15, 30, 60].map((m) => (
               <button key={m} className={`chip ${duration === m ? 'on' : ''}`} onClick={() => setDuration(m)}>
                 {m < 60 ? `${m}m` : `${m / 60}h`}
               </button>
