@@ -60,6 +60,18 @@ Specific decisions and how they were verified are documented in
 [`docs/AI-DECISIONS.md`](./docs/AI-DECISIONS.md). Guidance given to AI tools is in
 [`AGENTS.md`](./AGENTS.md).
 
+## Deployment (Render)
+
+The app is configured to deploy on [Render](https://render.com) via `render.yaml`.
+Build runs the React frontend, then starts the Express backend which serves the
+compiled SPA as static files. SQLite data is persisted on a Render disk.
+
+To deploy:
+1. Push this repo to GitHub (public or private).
+2. On Render, create a new **Web Service** → **Connect a repository** → select this repo.
+3. Render picks up `render.yaml` automatically.
+4. First deploy seeds `admin / admin123` and three desks.
+
 ## Status
 
-Milestone 2 (first working version) — in progress.
+Final version — all 8 acceptance criteria implemented and tested.

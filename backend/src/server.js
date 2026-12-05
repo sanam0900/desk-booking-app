@@ -1,13 +1,26 @@
 import { createDb } from './db.js';
 import { createApp } from './app.js';
 import { hashPassword } from './bookingRules.js';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { existsSync } from 'node:fs';
+import express from 'express';
 
+const __dirname = dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT ?? 3001;
 
 const db = createDb();
 seed(db);
 
 const app = createApp(db);
+
+// Serve the React build in production (Render sets NODE_ENV=production).
+const distPath = join(__dirname, '..', '..', 'frontend', 'dist');
+if (existsSync(distPath)) {
+  app.use(express.static(distPath));
+  app.get('*', (_req, res) => res.sendFile(join(distPath, 'index.html')));
+}
+
 app.listen(PORT, () => {
   console.log(`Desk Booking API listening on http://localhost:${PORT}`);
 });
