@@ -8,10 +8,10 @@
   --text: #eef1f7;
   --muted: #98a0b0;
   --subtle: #656d7e;
-  --accent: #7c6bff;
-  --accent-2: #a78bfa;
-  --accent-soft: rgba(124, 107, 255, 0.14);
-  --accent-glow: rgba(124, 107, 255, 0.4);
+  --accent: #f59e0b;
+  --accent-2: #fbbf24;
+  --accent-soft: rgba(245, 158, 11, 0.14);
+  --accent-glow: rgba(245, 158, 11, 0.4);
   --danger: #ff6b81;
   --danger-soft: rgba(255, 107, 129, 0.12);
   --success: #34d399;
@@ -38,7 +38,7 @@ a { color: var(--accent-2); cursor: pointer; }
 .auth-visual {
   position: relative;
   background:
-    radial-gradient(700px 500px at 20% 10%, rgba(124, 107, 255, 0.35), transparent 60%),
+    radial-gradient(700px 500px at 20% 10%, rgba(245, 158, 11, 0.35), transparent 60%),
     radial-gradient(600px 500px at 90% 90%, rgba(52, 211, 153, 0.18), transparent 55%),
     linear-gradient(160deg, #15121f, #0b0d12);
   display: flex; align-items: center; padding: 56px;
@@ -133,8 +133,8 @@ button.danger:hover { background: rgba(255, 107, 129, 0.2); filter: none; }
   border: 1px solid var(--line); overflow: hidden;
 }
 .tl-cell { position: absolute; top: 0; bottom: 0; background: transparent; border: none; border-radius: 0; box-shadow: none; padding: 0; cursor: pointer; transition: background 0.14s; }
-.tl-cell:hover { background: rgba(124, 107, 255, 0.16); }
-.tl-cell.sel { background: rgba(124, 107, 255, 0.34); box-shadow: inset 0 0 0 2px var(--accent); }
+.tl-cell:hover { background: rgba(245, 158, 11, 0.16); }
+.tl-cell.sel { background: rgba(245, 158, 11, 0.34); box-shadow: inset 0 0 0 2px var(--accent); }
 .tl-bar {
   position: absolute; top: 4px; bottom: 4px; border-radius: 7px;
   background: linear-gradient(135deg, rgba(251, 191, 36, 0.9), rgba(245, 158, 11, 0.9)); color: #3a2c05;
