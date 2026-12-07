@@ -9,9 +9,16 @@ See [`SPEC.md`](./SPEC.md) for the approved specification and acceptance criteri
 
 ## Tech stack
 
-- **Backend:** Node.js + Express, SQLite storage, username/password auth with
-  session tokens.
-- **Frontend:** React (Vite).
+| Layer | Technology | Purpose |
+|---|---|---|
+| Backend runtime | Node.js 20+ | Server-side JavaScript |
+| Backend framework | Express | REST API routing |
+| Database | SQLite (better-sqlite3) | Persistent storage, single file |
+| Authentication | Session tokens + node:crypto (scrypt) | No external auth library needed |
+| Frontend framework | React 18 | Single-page app |
+| Frontend build | Vite | Dev server and production build |
+| Testing | node:test (built-in) | No extra test framework needed |
+| Deployment | Render | Hosts backend + serves React build as static files |
 
 ## Project structure
 
