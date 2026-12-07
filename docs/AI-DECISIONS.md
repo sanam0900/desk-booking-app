@@ -1,148 +1,61 @@
 # AI Decision Log
 
-This log records substantive decisions made while developing the Desk Booking App
-with AI assistance, in the structure required by the assignment: **problem**,
-**tool**, **relevant context and key instruction**, **essence of the AI's
-suggestion**, **decision and reasons**, and **verification evidence**.
+I used AI tools in three phases of this project:
+- **Requirements** — Claude helped me turn the topic into 8 clear acceptance criteria and spot the back-to-back edge case early
+- **Implementation** — Claude wrote the backend rules, API, and React frontend
+- **Testing** — Claude wrote the test suite, one test per acceptance criterion
 
-> Note to self (review before submission): rewrite the "Decision & reasons" and
-> "Verification" lines in your own words — you must explain these live in the
-> defence without AI. The facts below are accurate; make the voice yours.
-
-## AI tools used across phases (requirement: at least three phases)
-
-- **Requirements analysis** — Claude Code was used to turn the approved topic into
-  numbered, testable acceptance criteria (AC1–AC8 in `SPEC.md`) and to identify the
-  back-to-back-vs-overlap edge case before any code was written.
-- **Implementation** — Claude Code (primary tool) generated the backend rules,
-  Express API, and React frontend.
-- **Testing** — Claude Code generated the `node:test` suite in
-  `backend/test/api.test.js`, with one test per acceptance criterion.
-
-Repository support for AI-assisted development: `AGENTS.md` documents the
-architecture, conventions, and guardrails that AI tools must follow (e.g. "do not
-introduce OAuth", "keep business rules in the backend", "back-to-back bookings are
-allowed"). It was used to keep generated code aligned with the approved spec.
-
-## Feature implemented twice with two AI tools (MSc requirement)
-
-**Feature:** the booking **overlap check** (`intervalsOverlap` / `isDeskFree`),
-which implements AC2 (reject overlapping bookings) and AC3 (allow back-to-back
-bookings). **Tools:** Claude Code (used to build the shipped version in
-`backend/src/bookingRules.js`) and Google Gemini (asked independently, without
-seeing the Claude version).
-
-Both implementations are run against the same edge cases in
-`backend/test/overlap-comparison.test.js` — 10 tests (5 per tool), all passing —
-so the comparison below is backed by a reproducible result.
-
-### Result: both correct, different structure
-
-Both tools independently produced the **same core algorithm**:
-`aStart < bEnd && bStart < aEnd` (strict `<`). Both correctly handle the critical
-boundary case — a booking that starts exactly when another ends is treated as
-*not* overlapping (AC3) — and both pass all five edge cases (overlap, back-to-back
-on each side, fully-contained, identical range). The convergence is itself useful
-evidence: the strict-`<` half-open interval is the standard correct solution, not a
-lucky choice by one tool.
-
-### Differences in results
-
-| Aspect | Claude Code (shipped) | Gemini |
-|---|---|---|
-| Overlap core | `aStart < bEnd && bStart < aEnd` | identical |
-| Time parsing | shared `parseTime()` helper reused across the module | inline `new Date(...).getTime()` inside `isDeskFree` |
-| Invalid input | handled separately in `validateSlot` (rejects NaN / past / start≥end) before the overlap check | assumes inputs already valid; stated this assumption explicitly |
-| Explanation | correct boundary reasoning | correct boundary reasoning **and** listed its assumptions (zero-duration not valid, single-desk scope) |
-| Integration | exported, layered into the backend module and API | two standalone functions |
-
-### Evaluation and decision
-
-The meaningful difference is **separation of concerns**, not correctness. Claude's
-version splits *validation* (`validateSlot`) from the *overlap rule*, so bad input
-(empty string, past time, start ≥ end) is rejected with a clear error before the
-overlap check ever runs — which the AC4/AC7 tests rely on. Gemini's version is more
-concise and was admirably explicit about its assumptions, but it pushes
-invalid-input handling onto the caller.
-
-**Kept:** the Claude version, because the project needs the validation layer to
-satisfy AC4/AC7 and to return specific error messages. Gemini's explicit
-assumption-listing was a good habit worth noting. Had the two cores disagreed on the
-boundary case, the comparison tests would have shown it immediately — they did not.
+I also set up `AGENTS.md` to give AI tools guardrails — for example "keep all rules in the backend" and "do not add OAuth".
 
 ---
 
-## Decision Case 1 — Overlap rule: strict vs. inclusive comparison (AC2/AC3)
+## Two-tool comparison — Overlap check (AC2 + AC3)
 
-- **Phase:** Requirements analysis + implementation.
-- **Problem:** A desk must reject *overlapping* bookings (AC2) but allow
-  *back-to-back* bookings where one ends exactly when the next starts (AC3). The
-  correctness of the whole app hinges on getting the boundary condition right.
-- **Tool:** Claude Code.
-- **Context & key instruction:** Given AC2 and AC3 from `SPEC.md`, asked for an
-  interval-overlap check where touching intervals (end == start) do **not** count
-  as an overlap.
-- **AI suggestion:** Use a half-open comparison —
-  `aStart < bEnd && bStart < aEnd` (strict `<`, not `<=`), so two intervals
-  overlap only when they share a strictly positive span. See
-  `backend/src/bookingRules.js:58` (`intervalsOverlap`) and `:69` (`isDeskFree`).
-- **Decision & reasons:** Accepted. Strict `<` is exactly what AC3 requires: when
-  booking B starts at the instant A ends, `bStart == aEnd`, so `bStart < aEnd` is
-  false and the two are treated as non-overlapping. An inclusive `<=` would wrongly
-  reject the back-to-back case.
-- **Verification evidence:** Two tests pin the boundary from both sides —
-  `AC2_overlap_rejected` (`backend/test/api.test.js:83`) expects HTTP 409 for an
-  overlapping slot, and `AC3_back_to_back_allowed` (`:96`) expects HTTP 201 when the
-  second booking starts exactly when the first ends. Both pass. The behaviour was
-  also confirmed end-to-end against the running server (overlap → 409,
-  back-to-back → 201).
+I implemented the overlap check twice: once with Claude, once with Gemini (separately, Gemini did not see Claude's version).
 
-## Decision Case 2 — Password storage without an external dependency
+**What I asked:** write a function that rejects overlapping bookings but allows back-to-back ones (booking B can start exactly when booking A ends).
 
-- **Phase:** Implementation (authentication).
-- **Problem:** The spec fixes auth as username/password with session tokens. We
-  need to store passwords securely, but adding a heavy native dependency (e.g.
-  `bcrypt`) complicates setup on a lab machine for the defence.
-- **Tool:** Claude Code.
-- **Context & key instruction:** Asked for salted, secure password hashing using
-  only the Node standard library, so the project has no extra crypto dependency to
-  install or explain.
-- **AI suggestion:** Use Node's built-in `node:crypto` — a per-password random
-  salt via `randomBytes`, key derivation with `scryptSync`, and a constant-time
-  comparison with `timingSafeEqual` on verify. See
-  `backend/src/bookingRules.js:1,6,7,14,16`.
-- **Decision & reasons:** Accepted. `scrypt` is a recognised password-hashing KDF,
-  the salt is unique per user, and `timingSafeEqual` avoids timing side-channels on
-  comparison. It needs no third-party package, which keeps `npm install` simple and
-  the code fully explainable in the defence.
-- **Verification evidence:** A round-trip check confirmed a correct password
-  verifies `true` and a wrong password verifies `false`; the stored value is
-  `salt:hash`, never the plaintext. The login flow is exercised by the API tests
-  (admin login issues a token used throughout `backend/test/api.test.js`).
-- **Limitation (honest note):** `scryptSync` is synchronous and blocks the event
-  loop; acceptable at this scale but not what I would use under high concurrency.
+**Both tools gave the same core answer:**
+```
+aStart < bEnd && bStart < aEnd
+```
+Using strict `<` means two bookings only clash if they actually share time. If one ends at 10:00 and the next starts at 10:00, they do not clash — which is exactly what AC3 requires.
 
-## Decision Case 3 — A defect AI missed, caught by running the real app
+**The difference was structure, not correctness:**
+- Claude split the code into two parts: a validation function (rejects bad input like past times or start ≥ end) and a separate overlap function
+- Gemini wrote one compact function but assumed the input was already valid
 
-- **Phase:** Implementation + verification.
-- **Problem:** All 9 unit tests passed, but the first real launch of the backend
-  crashed with `Cannot open database because the directory does not exist`.
-- **Tool:** Claude Code.
-- **Context & key instruction:** The original `createDb` only created the `data/`
-  directory when an explicit filename was passed; the default-path branch (used by
-  the real server) skipped `mkdirSync`. The in-memory tests used `:memory:`, so they
-  never exercised the failing path.
-- **AI suggestion / fix:** Resolve the target path first, then always `mkdirSync`
-  the parent directory for any non-`:memory:` database before opening it.
-- **Decision & reasons:** Accepted the fix, but the real lesson is about
-  verification method: **green unit tests were not sufficient** because they did not
-  cover the production code path. Running the actual server surfaced the defect.
-  Committed separately as `3c6d232` ("Fix: ensure data directory exists…") so the
-  defect and its fix are traceable in history.
-- **Verification evidence:** After the fix, a fresh launch (with `data/` deleted)
-  seeded the admin + desks and served requests; the full end-to-end flow then ran
-  correctly (register → book → overlap 409 → back-to-back 201 → list → admin 403).
-  All 9 tests continue to pass.
-- **Limitation (honest note):** This shows a general limitation of AI-generated
-  tests — they can pass while missing an untested path. A follow-up improvement is a
-  smoke test that boots the real server, not only the in-memory app.
+**Why I kept Claude's version:** the project needs the validation part to satisfy AC4 (reject past bookings) and AC7 (reject invalid times). Gemini's version would have required me to add that myself.
+
+**Evidence:** `backend/test/overlap-comparison.test.js` runs the same 5 edge cases against both versions. All 10 tests pass.
+
+---
+
+## Decision 1 — The overlap rule: which comparison operator? (AC2/AC3)
+
+- **Problem:** should I use `<` or `<=` in the overlap check?
+- **Why it matters:** using `<=` would reject back-to-back bookings, which AC3 explicitly allows
+- **What AI suggested:** use strict `<` — two bookings overlap only if they share actual time, not just touch at a boundary
+- **What I decided:** accepted it — it is exactly right for AC3
+- **How I verified it:** two tests check both sides of the boundary — `AC2_overlap_rejected` expects a 409 error for a real overlap, `AC3_back_to_back_allowed` expects 201 when the second booking starts exactly when the first ends. Both pass.
+
+---
+
+## Decision 2 — Storing passwords securely without extra packages (Auth)
+
+- **Problem:** I needed to hash passwords securely but did not want to install bcrypt or similar — it has native binaries that can cause issues on different machines
+- **What AI suggested:** use Node's built-in `crypto` module with scrypt — generate a random salt per user, hash the password with it, store `salt:hash` in the database, and use `timingSafeEqual` when checking
+- **What I decided:** accepted it — scrypt is a proper password hashing algorithm, no extra package needed, and I can fully explain it
+- **How I verified it:** correct password returns true, wrong password returns false, plaintext is never stored. The login is also tested indirectly by all API tests that use admin login.
+- **Honest limitation:** scryptSync blocks the server while hashing — fine for this scale, but I would use the async version in a real production app
+
+---
+
+## Decision 3 — A bug AI missed, caught by running the real app
+
+- **Problem:** all tests passed but the server crashed on first real launch with "cannot open database, directory does not exist"
+- **Why tests missed it:** the tests use an in-memory database (`:memory:`), so they never create a real file — the broken code path was never executed
+- **What AI suggested as fix:** always create the data folder before opening the database file, not only in some branches
+- **What I decided:** accepted the fix — but the more important lesson is that passing tests do not mean the app works. I had to actually run it to find this.
+- **How I verified it:** deleted the data folder, started the server fresh, it created the folder and started correctly. All tests still pass.
+- **Honest limitation:** AI-generated tests can miss real paths. A proper fix would be a test that actually boots the server against a real file, not just memory.
